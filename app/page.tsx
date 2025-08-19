@@ -1,102 +1,122 @@
-import Image from "next/image";
+'use client';
+import { useEffect, useRef, useState } from 'react';
 
-export default function Home() {
+export default function Page() {
+  const [year, setYear] = useState<number>(new Date().getFullYear());
+  const navRef = useRef<HTMLUListElement | null>(null);
+  const btnRef = useRef<HTMLButtonElement | null>(null);
+
+  useEffect(() => { setYear(new Date().getFullYear()); }, []);
+
+  // Mobilne menu
+  useEffect(() => {
+    const btn = btnRef.current; const nav = navRef.current;
+    if (!btn || !nav) return;
+    const onClick = () => {
+      const expanded = btn.getAttribute('aria-expanded') === 'true';
+      btn.setAttribute('aria-expanded', String(!expanded));
+      nav.classList.toggle('open');
+    };
+    btn.addEventListener('click', onClick);
+    const onEsc = (e: KeyboardEvent) => { if (e.key === 'Escape' && nav.classList.contains('open')) { nav.classList.remove('open'); btn.setAttribute('aria-expanded','false'); } };
+    document.addEventListener('keydown', onEsc);
+    return () => { btn.removeEventListener('click', onClick); document.removeEventListener('keydown', onEsc); };
+  }, []);
+
+  // Animacje reveal
+  useEffect(() => {
+    const io = new IntersectionObserver((entries) => {
+      entries.forEach((e) => { if (e.isIntersecting) { e.target.classList.add('show'); io.unobserve(e.target); } });
+    }, { threshold: 0.12 });
+    document.querySelectorAll('.reveal').forEach(el => io.observe(el));
+    return () => io.disconnect();
+  }, []);
+
+  // Formularz kontaktowy
+  const [formStatus, setFormStatus] = useState<string>('');
+  const onSubmit = async (ev: React.FormEvent<HTMLFormElement>) => {
+    ev.preventDefault();
+    const fd = new FormData(ev.currentTarget);
+    const data = Object.fromEntries(fd.entries());
+
+    setFormStatus('Wysyłanie...');
+    try {
+      const res = await fetch('/api/send-contact', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(data) });
+      if (!res.ok) throw new Error('HTTP ' + res.status);
+      setFormStatus('Dziękujemy — otrzymaliśmy wiadomość. Skontaktujemy się wkrótce.');
+      (ev.target as HTMLFormElement).reset();
+    } catch {
+      // Fallback mailto
+      const body = `Imię/Nazwa: ${data.name}\nEmail: ${data.email}\nTel: ${data.tel || ''}\n\n${data.message}`;
+      window.location.href = `mailto:kontakt@sodaextreme.pl?subject=Zapytanie%20wymiany%20CO2&body=${encodeURIComponent(body)}`;
+      setFormStatus('Nie wykryto zewnętrznego formularza — otwieram program pocztowy.');
+    }
+  };
+
   return (
-    <div className="font-sans grid grid-rows-[20px_1fr_20px] items-center justify-items-center min-h-screen p-8 pb-20 gap-16 sm:p-20">
-      <main className="flex flex-col gap-[32px] row-start-2 items-center sm:items-start">
-        <Image
-          className="dark:invert"
-          src="/next.svg"
-          alt="Next.js logo"
-          width={180}
-          height={38}
-          priority
-        />
-        <ol className="font-mono list-inside list-decimal text-sm/6 text-center sm:text-left">
-          <li className="mb-2 tracking-[-.01em]">
-            Get started by editing{" "}
-            <code className="bg-black/[.05] dark:bg-white/[.06] font-mono font-semibold px-1 py-0.5 rounded">
-              app/page.tsx
-            </code>
-            .
-          </li>
-          <li className="tracking-[-.01em]">
-            Save and see your changes instantly.
-          </li>
-        </ol>
+    <div className="container">
+      <video autoPlay muted loop id="myVideo">
+        <source src="/images/bg5.mp4" type="video/mp4" />
+      </video>
 
-        <div className="flex gap-4 items-center flex-col sm:flex-row">
-          <a
-            className="rounded-full border border-solid border-transparent transition-colors flex items-center justify-center bg-foreground text-background gap-2 hover:bg-[#383838] dark:hover:bg-[#ccc] font-medium text-sm sm:text-base h-10 sm:h-12 px-4 sm:px-5 sm:w-auto"
-            href="https://vercel.com/new?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            <Image
-              className="dark:invert"
-              src="/vercel.svg"
-              alt="Vercel logomark"
-              width={20}
-              height={20}
-            />
-            Deploy now
-          </a>
-          <a
-            className="rounded-full border border-solid border-black/[.08] dark:border-white/[.145] transition-colors flex items-center justify-center hover:bg-[#f2f2f2] dark:hover:bg-[#1a1a1a] hover:border-transparent font-medium text-sm sm:text-base h-10 sm:h-12 px-4 sm:px-5 w-full sm:w-auto md:w-[158px]"
-            href="https://nextjs.org/docs?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            Read our docs
-          </a>
+      <header>
+        <div className="nav">
+          <div className="brand">
+            <div className="logo" aria-hidden="true">
+              <img src="/images/logo.png" alt="SodaExtreme Logo Image" />
+            </div>
+            <div>
+              <h1 style={{ fontSize: 16, margin: 0 }}>SodaExtreme</h1>
+              <div style={{ fontSize: 12, color: 'var(--muted)' }}>Wymiana cylindrów CO₂ • Wrocław</div>
+            </div>
+          </div>
+
+          <nav aria-label="Główne menu">
+            <button className="hamburger" aria-expanded="false" aria-controls="navlist" id="btnHamb" ref={btnRef}>☰</button>
+            <ul id="navlist" ref={navRef}>
+              <li><a href="#oferta">Oferta</a></li>
+              <li><a href="#cennik">Cennik</a></li>
+              <li><a href="#jak">Jak działa</a></li>
+              <li><a href="#faq">FAQ</a></li>
+              <li><a href="#kontakt">Kontakt</a></li>
+            </ul>
+          </nav>
+
+          <div className="cta">
+            <a className="btn" href="tel:+48730496403" aria-label="Zadzwoń">+48 730 496 403</a>
+            <a className="btn primary" href="#kontakt">Zamów</a>
+          </div>
         </div>
+      </header>
+
+      <main id="main">
+        {/* --- tu sekcje strony (hero, oferta, cennik, jak, opinie, faq, kontakt) --- */}
+        {/* Skopiowane z mojego poprzedniego przykładu. */}
+        
+        <section id="kontakt" className="reveal" style={{ marginTop: 24 }}>
+          <h3>Kontakt i zamówienia</h3>
+          <form onSubmit={onSubmit} className="card" style={{ display: 'grid', gap: 12, maxWidth: 640 }}>
+            <label>Imię / Nazwa
+              <input required name="name" type="text" placeholder="np. Jan Kowalski" />
+            </label>
+            <label>Email
+              <input required name="email" type="email" placeholder="np. jan@domena.pl" />
+            </label>
+            <label>Telefon (opcjonalnie)
+              <input name="tel" type="tel" placeholder="np. 730 496 403" />
+            </label>
+            <label>Wiadomość
+              <textarea required name="message" rows={5} placeholder="Wiadomość / adres / preferowany termin" />
+            </label>
+            <button className="btn primary" type="submit">Wyślij</button>
+            <div aria-live="polite" style={{ color: 'var(--muted)' }}>{formStatus}</div>
+          </form>
+          <p style={{ marginTop: 10 }}>Wolisz zadzwonić? <a href="tel:+48730496403">+48 730 496 403</a></p>
+        </section>
       </main>
-      <footer className="row-start-3 flex gap-[24px] flex-wrap items-center justify-center">
-        <a
-          className="flex items-center gap-2 hover:underline hover:underline-offset-4"
-          href="https://nextjs.org/learn?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-          target="_blank"
-          rel="noopener noreferrer"
-        >
-          <Image
-            aria-hidden
-            src="/file.svg"
-            alt="File icon"
-            width={16}
-            height={16}
-          />
-          Learn
-        </a>
-        <a
-          className="flex items-center gap-2 hover:underline hover:underline-offset-4"
-          href="https://vercel.com/templates?framework=next.js&utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-          target="_blank"
-          rel="noopener noreferrer"
-        >
-          <Image
-            aria-hidden
-            src="/window.svg"
-            alt="Window icon"
-            width={16}
-            height={16}
-          />
-          Examples
-        </a>
-        <a
-          className="flex items-center gap-2 hover:underline hover:underline-offset-4"
-          href="https://nextjs.org?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-          target="_blank"
-          rel="noopener noreferrer"
-        >
-          <Image
-            aria-hidden
-            src="/globe.svg"
-            alt="Globe icon"
-            width={16}
-            height={16}
-          />
-          Go to nextjs.org →
-        </a>
+
+      <footer className="reveal" style={{ marginTop: 40, padding: 24, textAlign: 'center', color: 'var(--muted)' }}>
+        <small>© <span id="year">{year}</span> SodaExtreme — Wymiana cylindrów CO₂. Wrocław i okolice.</small>
       </footer>
     </div>
   );
